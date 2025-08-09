@@ -138,34 +138,6 @@
         button.disabled = true;
         output.innerHTML = `<p class="progress-indicator">Starting agents... 🤖</p>`;
 
-        const source = new EventSource("/generate_plan");
-
-        source.addEventListener("message", function (e) {
-          const data = JSON.parse(e.data);
-          if (data.error) {
-            output.innerHTML += `<p style="color: red;">Error: ${data.error}</p>`;
-            source.close();
-            button.disabled = false;
-          } else if (data.output) {
-            // This is where we parse and display the streamed output
-            if (data.output.includes("Final Plan")) {
-              output.innerHTML += `<div class="final-plan">${data.output}</div>`;
-              source.close();
-              button.disabled = false;
-            } else {
-              output.innerHTML += `<p class="progress-indicator">${data.output}</p>`;
-            }
-          }
-        });
-
-        source.addEventListener("error", function (e) {
-          console.error("EventSource failed:", e);
-          output.innerHTML += `<p style="color: red;">Connection lost. Please try again.</p>`;
-          source.close();
-          button.disabled = false;
-        });
-
-        // Send the request to the server
         fetch("/generate_plan", {
           method: "POST",
           headers: {
@@ -175,19 +147,62 @@
         })
           .then((response) => {
             if (!response.ok) {
-              // Handle non-streaming errors
               response.json().then((errorData) => {
                 output.innerHTML += `<p style="color: red;">Server Error: ${errorData.error}</p>`;
                 button.disabled = false;
               });
-              source.close();
+              return;
             }
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+
+            function readStream() {
+              reader.read().then(({ done, value }) => {
+                if (done) {
+                  button.disabled = false;
+                  return;
+                }
+
+                const chunk = decoder.decode(value);
+                const lines = chunk.split("\n");
+
+                lines.forEach((line) => {
+                  if (line.startsWith("data: ")) {
+                    try {
+                      const data = JSON.parse(line.substring(6));
+                      if (data.error) {
+                        output.innerHTML += `<p style="color: red;">Error: ${data.error}</p>`;
+                        button.disabled = false;
+                      } else if (data.output) {
+                        // The Finalizer Agent's output starts with "Final Plan"
+                        if (data.output.includes("Final Plan")) {
+                          output.innerHTML = `<div class="final-plan">${data.output}</div>`;
+                          button.disabled = false;
+                        } else {
+                          output.innerHTML += `<p class="progress-indicator">${data.output}</p>`;
+                        }
+                      }
+                    } catch (e) {
+                      console.error(
+                        "Failed to parse JSON from stream:",
+                        e,
+                        line
+                      );
+                    }
+                  }
+                });
+
+                readStream();
+              });
+            }
+
+            readStream();
           })
           .catch((e) => {
             console.error("Fetch failed:", e);
             output.innerHTML += `<p style="color: red;">Network error. Please check your connection.</p>`;
             button.disabled = false;
-            source.close();
           });
       });
     </script>
