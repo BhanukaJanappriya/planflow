@@ -28,26 +28,21 @@ class PlanFlowTasks:
             agent=self.planner_agent
         )
 
-    def research_task(self, context, request):
+    def research_task(self):
         """
         Task for the Researcher Agent to find data based on the plan.
         """
         return Task(
-            description=dedent(f"""
+            description=dedent("""
             Given the sub-tasks, search the hardcoded data source for relevant information.
             Extract details for hotels, restaurants, and transport.
             Return the raw JSON data that matches the search queries.
-
-            User's request:
-            {request}
-            
-            Sub-tasks from Planner Agent:
-            {context}
             """),
-            agent=self.researcher_agent
+            agent=self.researcher_agent,
+            context=[self.plan_request_task]
         )
     
-    def summarize_task(self, context):
+    def summarize_task(self):
         """
         Task for the Summarizer Agent to clean and organize the research data.
         """
@@ -57,10 +52,11 @@ class PlanFlowTasks:
             The summary should highlight key information like names, locations, costs, and brief descriptions for each item (hotels, restaurants, etc.).
             Do not create new information. Only summarize what is present in the data.
             """),
-            agent=self.summarizer_agent
+            agent=self.summarizer_agent,
+            context=[self.research_task]
         )
 
-    def finalize_task(self, context):
+    def finalize_task(self):
         """
         Task for the Finalizer Agent to create the final event plan.
         """
@@ -70,5 +66,6 @@ class PlanFlowTasks:
             The plan should be a detailed itinerary, including estimated costs and all the relevant details.
             Format the output in a clear, structured way, using markdown for readability.
             """),
-            agent=self.finalizer_agent
+            agent=self.finalizer_agent,
+            context=[self.summarize_task]
         )
