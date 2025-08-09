@@ -1,0 +1,64 @@
+[
+  {
+    "type": "hotel",
+    "name": "98 Acres Resort & Spa",
+    "location": "Ella, Sri Lanka",
+    "description": "A luxury boutique hotel with stunning views of the Ella Gap.",
+    "cost_per_night": 45000,
+    "rating": 5,
+    "amenities": ["Infinity pool", "Spa", "Restaurant with panoramic views"]
+  },
+  {
+    "type": "hotel",
+    "name": "Mountain Heaven",
+    "location": "Ella, Sri Lanka",
+    "description": "A cozy, affordable guesthouse with great views and a friendly atmosphere.",
+    "cost_per_night": 10000,
+    "rating": 4,
+    "amenities": ["Balcony", "Free Wi-Fi", "Breakfast included"]
+  },
+  {
+    "type": "restaurant",
+    "name": "Cafe Chill",
+    "location": "Ella Town",
+    "description": "Famous for its lively ambiance and diverse menu, from Sri Lankan curry to Western dishes.",
+    "cuisine": ["Sri Lankan", "International"],
+    "estimated_cost_per_person": 3000
+  },
+  {
+    "type": "restaurant",
+    "name": "Matey Hut",
+    "location": "Ella, near Nine Arch Bridge",
+    "description": "A hidden gem known for authentic, delicious Sri Lankan food and a friendly owner.",
+    "cuisine": ["Sri Lankan"],
+    "estimated_cost_per_person": 1500
+  },
+  {
+    "type": "transportation",
+    "name": "Train from Colombo Fort to Ella",
+    "description": "The scenic train journey is a must-do experience. The 'Viceroy Special' is a luxury option.",
+    "duration": "8-10 hours",
+    "cost_per_person_estimated": 2500
+  },
+  {
+    "type": "transportation",
+    "name": "Private Car from Colombo to Ella",
+    "description": "A more comfortable and direct option, though more expensive.",
+    "duration": "5-6 hours",
+    "cost_per_car_estimated": 20000
+  },
+  {
+    "type": "attraction",
+    "name": "Nine Arch Bridge",
+    "location": "Demodara, Ella",
+    "description": "A stunning, historic railway bridge surrounded by lush jungle.",
+    "cost": "Free"
+  },
+  {
+    "type": "attraction",
+    "name": "Little Adam's Peak",
+    "location": "Ella, Sri Lanka",
+    "description": "A relatively easy hike with breathtaking panoramic views of the Ella Gap.",
+    "cost": "Free"
+  }
+]
