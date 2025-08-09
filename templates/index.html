@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PlanFlow: AI-Powered Event Planner</title>
+    <style>
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background-color: #f0f2f5;
+        color: #333;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+      }
+
+      .container {
+        width: 90%;
+        max-width: 800px;
+        background-color: #fff;
+        padding: 40px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        border-radius: 12px;
+      }
+
+      h1 {
+        text-align: center;
+        color: #2c3e50;
+        font-size: 2.5em;
+        margin-bottom: 20px;
+      }
+
+      p {
+        text-align: center;
+        color: #7f8c8d;
+        margin-bottom: 30px;
+      }
+
+      .input-area {
+        display: flex;
+        gap: 15px;
+        margin-bottom: 30px;
+      }
+
+      #user-request {
+        flex-grow: 1;
+        padding: 15px;
+        border: 2px solid #bdc3c7;
+        border-radius: 8px;
+        font-size: 1em;
+        transition: border-color 0.3s;
+      }
+
+      #user-request:focus {
+        outline: none;
+        border-color: #3498db;
+      }
+
+      #generate-button {
+        padding: 15px 30px;
+        background-color: #3498db;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        font-size: 1em;
+        cursor: pointer;
+        transition: background-color 0.3s, transform 0.2s;
+      }
+
+      #generate-button:hover {
+        background-color: #2980b9;
+        transform: translateY(-2px);
+      }
+
+      #generate-button:disabled {
+        background-color: #95a5a6;
+        cursor: not-allowed;
+      }
+
+      .output-container {
+        background-color: #ecf0f1;
+        padding: 25px;
+        border-radius: 8px;
+        min-height: 200px;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+        border: 1px solid #ccc;
+        line-height: 1.6;
+      }
+
+      .progress-indicator {
+        color: #2ecc71;
+        font-weight: bold;
+      }
+
+      .final-plan {
+        font-family: "Courier New", Courier, monospace;
+        background-color: #2c3e50;
+        color: #fff;
+        padding: 20px;
+        border-radius: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>PlanFlow 🚀</h1>
+      <p>Your personal AI event planner. Just tell me what you need!</p>
+      <div class="input-area">
+        <input
+          type="text"
+          id="user-request"
+          placeholder="E.g., Plan a trip to Ella for 4 people with a budget of LKR 50,000 per person..."
+        />
+        <button id="generate-button">Generate Plan</button>
+      </div>
+      <div class="output-container" id="output">
+        <p style="text-align: center; color: #7f8c8d">
+          The plan will be generated here...
+        </p>
+      </div>
+    </div>
+    <script>
+      const button = document.getElementById("generate-button");
+      const input = document.getElementById("user-request");
+      const output = document.getElementById("output");
+
+      button.addEventListener("click", () => {
+        const userRequest = input.value;
+        if (!userRequest) {
+          alert("Please enter an event request.");
+          return;
+        }
+
+        button.disabled = true;
+        output.innerHTML = `<p class="progress-indicator">Starting agents... 🤖</p>`;
+
+        const source = new EventSource("/generate_plan");
+
+        source.addEventListener("message", function (e) {
+          const data = JSON.parse(e.data);
+          if (data.error) {
+            output.innerHTML += `<p style="color: red;">Error: ${data.error}</p>`;
+            source.close();
+            button.disabled = false;
+          } else if (data.output) {
+            // This is where we parse and display the streamed output
+            if (data.output.includes("Final Plan")) {
+              output.innerHTML += `<div class="final-plan">${data.output}</div>`;
+              source.close();
+              button.disabled = false;
+            } else {
+              output.innerHTML += `<p class="progress-indicator">${data.output}</p>`;
+            }
+          }
+        });
+
+        source.addEventListener("error", function (e) {
+          console.error("EventSource failed:", e);
+          output.innerHTML += `<p style="color: red;">Connection lost. Please try again.</p>`;
+          source.close();
+          button.disabled = false;
+        });
+
+        // Send the request to the server
+        fetch("/generate_plan", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ user_request: userRequest }),
+        })
+          .then((response) => {
+            if (!response.ok) {
+              // Handle non-streaming errors
+              response.json().then((errorData) => {
+                output.innerHTML += `<p style="color: red;">Server Error: ${errorData.error}</p>`;
+                button.disabled = false;
+              });
+              source.close();
+            }
+          })
+          .catch((e) => {
+            console.error("Fetch failed:", e);
+            output.innerHTML += `<p style="color: red;">Network error. Please check your connection.</p>`;
+            button.disabled = false;
+            source.close();
+          });
+      });
+    </script>
+  </body>
+</html>
