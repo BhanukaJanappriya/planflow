@@ -1,12 +1,15 @@
 import os
 import json
-from flask import Flask, render_template, request, jsonify, stream_with_context, Response
+from flask import Flask, render_template, request, jsonify, Response
 from dotenv import load_dotenv
 from crew import PlanFlowCrew
 from groq import Groq
-from crewai import Agent, Task, Crew, Process
-from agents import PlannerAgent, ResearcherAgent, SummarizerAgent, FinalizerAgent
-from tasks import PlanningTasks, ResearchTasks, SummarizationTasks, FinalizingTasks
+from agents import PlanFlowAgents
+from tasks import PlanFlowTasks
+# Corrected import statement for BaseTool
+from crewai_tools import BaseTool
+from typing import Type
+from pydantic import BaseModel, Field
 
 # Load environment variables from .env file
 load_dotenv()
@@ -14,25 +17,32 @@ load_dotenv()
 # Initialize Flask app
 app = Flask(__name__)
 
-# Load sample data for the Researcher Agent
-with open('data/sample_data.json', 'r') as f:
-    sample_data = json.load(f)
+# --- Custom CrewAI Tool ---
+# Define the input schema for the tool
+class HardcodedSearchToolSchema(BaseModel):
+    query: str = Field(description="The query string used to search the hardcoded data.")
 
-# Hardcoded data file for the Researcher Agent
-class HardcodedTool:
-    def __init__(self, data):
-        self.data = data
-    
-    def search(self, query):
+# A tool that simulates a search on a hardcoded data file
+class HardcodedSearchTool(BaseTool):
+    name: str = "Hardcoded Search Tool"
+    description: str = "A tool that simulates a search by finding relevant data from a pre-defined JSON file."
+    args_schema: Type[HardcodedSearchToolSchema] = HardcodedSearchToolSchema
+    data: list
+
+    def _run(self, query: str):
         """Simulates a search by returning relevant data from the hardcoded file."""
         query_lower = query.lower()
         results = []
         for item in self.data:
-            # Simple keyword matching for demonstration purposes
             if query_lower in json.dumps(item).lower():
                 results.append(item)
         
         return json.dumps(results, indent=2)
+
+# Load sample data for the HardcodedSearchTool
+with open('data/sample_data.json', 'r') as f:
+    sample_data = json.load(f)
+    hardcoded_tool_instance = HardcodedSearchTool(data=sample_data)
 
 # --- Routes ---
 
@@ -54,25 +64,26 @@ def generate_plan():
     def generate():
         """Generator function to stream agent output."""
         try:
-            # Instantiate agents and tasks
-            planner_agent = PlannerAgent(llm_client=Groq(api_key=os.getenv('GROQ_API_KEY')))
-            researcher_agent = ResearcherAgent(llm_client=Groq(api_key=os.getenv('GROQ_API_KEY')), tool=HardcodedTool(sample_data))
-            summarizer_agent = SummarizerAgent(llm_client=Groq(api_key=os.getenv('GROQ_API_KEY')))
-            finalizer_agent = FinalizerAgent(llm_client=Groq(api_key=os.getenv('GROQ_API_KEY')))
-            
-            planning_tasks = PlanningTasks(planner_agent)
-            research_tasks = ResearchTasks(researcher_agent)
-            summarization_tasks = SummarizationTasks(summarizer_agent)
-            finalizing_tasks = FinalizingTasks(finalizer_agent)
+            # Initialize LLM and agent factory
+            llm = Groq(api_key=os.getenv('GROQ_API_KEY'), model='llama3-8b-8192')
+            agent_factory = PlanFlowAgents(llm)
+
+            # Instantiate agents using the factory
+            planner_agent = agent_factory.planner_agent()
+            researcher_agent = agent_factory.researcher_agent(tool=hardcoded_tool_instance)
+            summarizer_agent = agent_factory.summarizer_agent()
+            finalizer_agent = agent_factory.finalizer_agent()
+
+            # Instantiate task factory
+            task_factory = PlanFlowTasks(planner_agent, researcher_agent, summarizer_agent, finalizer_agent)
             
             # Instantiate the crew
-            crew = PlanFlowCrew(user_request, planner_agent, researcher_agent, summarizer_agent, finalizer_agent, planning_tasks, research_tasks, summarization_tasks, finalizing_tasks)
+            crew = PlanFlowCrew(user_request, planner_agent, researcher_agent, summarizer_agent, finalizer_agent, task_factory)
 
             # Define a callback to stream output
             def callback(output):
-                # Send the output to the frontend with a specific delimiter
                 yield f"data: {json.dumps({'output': output})}\n\n"
-
+            
             # Kick off the crew with the streaming callback
             crew.kickoff_stream(callback=callback)
 
@@ -80,7 +91,7 @@ def generate_plan():
             # Send error message to the frontend
             yield f"data: {json.dumps({'error': str(e)})}\n\n"
     
-    return Response(stream_with_context(generate()), mimetype='text/event-stream')
+    return Response(generate(), mimetype='text/event-stream')
 
 if __name__ == '__main__':
     app.run(debug=True)
